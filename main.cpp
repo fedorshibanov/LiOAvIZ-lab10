@@ -1,7 +1,7 @@
 #include "graph.h"
 #include <queue>
 
-static void first_visit(const Graph *g, int start, int *d)
+static void first_visit(const Graph *g, int start, std::vector<int> &d)
 {
     std::queue<int> queue;
     for (int i = 0; i < g->n; ++i)
@@ -25,7 +25,7 @@ static void first_visit(const Graph *g, int start, int *d)
     puts("");
 }
 
-static void dijkstra(const Graph *g, int start, int *d, bool *used)
+static void dijkstra(const Graph *g, int start, std::vector<int> &d, std::vector<bool> &used)
 {
     for (int v = 0; v < g->n; ++v) {
         d[v] = -1;
@@ -48,19 +48,19 @@ static void dijkstra(const Graph *g, int start, int *d, bool *used)
     }
 }
 
-static void metrics(const Graph *g, int start, int *d)
+static void metrics(const Graph *g, int start, std::vector<int> &d)
 {
-    bool *used = static_cast<bool *>(allocate(g->n, sizeof *used));
-    int *ecc = static_cast<int *>(allocate(g->n, sizeof *ecc));
+    std::vector<bool> used(g->n);
+    std::vector<int> ecc(g->n);
     int radius = INT_MAX, diameter = 0;
 
     dijkstra(g, start, d, used);
-    print_vector("Кратчайшие расстояния (Дейкстра):", d, g->n);
+    print_vector("Кратчайшие расстояния (Дейкстра):", d);
     puts("Матрица кратчайших расстояний (-1 = INF):");
     for (int u = 0; u < g->n; ++u) {
         dijkstra(g, u, d, used);
         printf("%d:", u + 1);
-        print_vector("", d, g->n);
+        print_vector("", d);
 
         int e = 0;
         for (int v = 0; v < g->n; ++v) {
@@ -103,11 +103,6 @@ static void metrics(const Graph *g, int start, int *d)
         if (ecc[u] == diameter)
             printf(" %d", u + 1);
     puts("");
-    if (diameter == INT_MAX)
-        puts("Используется расширенная метрика с INF для недостижимых пар.");
-
-    free(ecc);
-    free(used);
 }
 
 static void run(Options o)
@@ -118,12 +113,10 @@ static void run(Options o)
            o.directed ? "ориентированный" : "неориентированный",
            o.weighted ? "взвешенный" : "невзвешенный");
     print_matrix(&g);
-    int *d = static_cast<int *>(allocate(g.n, sizeof *d));
+    std::vector<int> d(g.n);
     first_visit(&g, o.start - 1, d);
-    print_vector("Первое посещение (методичка):", d, g.n);
+    print_vector("Расстояния при первом посещении:", d);
     metrics(&g, o.start - 1, d);
-    free(d);
-    free(g.a);
 }
 
 int main(int argc, char **argv)

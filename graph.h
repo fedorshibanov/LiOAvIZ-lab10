@@ -3,34 +3,30 @@
 
 #include <errno.h>
 #include <limits.h>
-#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <vector>
 
-typedef struct {
+struct Graph {
     int n;
-    int *a;
-} Graph;
+    std::vector<int> a;
+};
 
-typedef struct {
-    int n, p, start, directed, weighted;
-    const char *input;
-} Options;
+struct Options {
+    int n = 6;
+    int p = 40;
+    int start = 1;
+    int directed = -1;
+    int weighted = 1;
+    const char *input = nullptr;
+};
 
 static void fail(const char *message)
 {
     fprintf(stderr, "%s\n", message);
     exit(EXIT_FAILURE);
-}
-
-static void *allocate(size_t count, size_t size)
-{
-    void *p = calloc(count, size);
-    if (!p)
-        fail("Недостаточно памяти");
-    return p;
 }
 
 static void print_matrix(const Graph *g)
@@ -48,11 +44,11 @@ static void print_matrix(const Graph *g)
     }
 }
 
-static void print_vector(const char *label, const int *d, int n)
+static void print_vector(const char *label, const std::vector<int> &dist)
 {
     printf("%s", label);
-    for (int i = 0; i < n; ++i)
-        printf(" %d", d[i]);
+    for (int value : dist)
+        printf(" %d", value);
     puts("");
 }
 
@@ -70,7 +66,7 @@ static int number(const char *s, int low, int high)
 
 static Options options(int argc, char **argv)
 {
-    Options o = {6, 40, 1, -1, 1, nullptr};
+    Options o;
     for (int i = 1; i < argc; ++i) {
         const char *s = argv[i];
         if (!strcmp(s, "--help")) {
@@ -116,7 +112,7 @@ static int read_number(FILE *f, int low, int high, const char *message)
 
 static Graph load_graph(const Options *o)
 {
-    FILE *f = NULL;
+    FILE *f = nullptr;
     int n = o->n;
     if (o->input) {
         f = fopen(o->input, "r");
@@ -128,7 +124,7 @@ static Graph load_graph(const Options *o)
     }
     if (o->start > n)
         fail("Начальная вершина вне графа");
-    Graph g = {n, static_cast<int *>(allocate((size_t)n * n, sizeof *g.a))};
+    Graph g = {n, std::vector<int>(n * n)};
 
     if (f) {
         for (int u = 0; u < n; ++u) {
