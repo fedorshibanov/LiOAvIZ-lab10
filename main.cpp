@@ -1,136 +1,153 @@
 #include "graph.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
 #include <queue>
 
-static void first_visit(const Graph *g, int start, std::vector<int> &d)
+using Distances = std::array<int, VERTICES>;
+
+static void first_visit(const Matrix &matrix, int start)
 {
+    Distances distance;
+    distance.fill(-1);
+
     std::queue<int> queue;
-    for (int i = 0; i < g->n; ++i)
-        d[i] = -1;
-    d[start] = 0;
+    distance[start] = 0;
     queue.push(start);
 
-    printf("Порядок обхода в ширину:");
+    std::printf("Порядок обхода в ширину:");
     while (!queue.empty()) {
         int u = queue.front();
         queue.pop();
-        printf(" %d", u + 1);
-        for (int v = 0; v < g->n; ++v) {
-            int w = g->a[u * g->n + v];
-            if (w > 0 && d[v] < 0) {
-                d[v] = d[u] + w;
+        std::printf(" %d", u + 1);
+
+        for (int v = 0; v < VERTICES; ++v) {
+            if (matrix[u][v] > 0 && distance[v] == -1) {
+                distance[v] = distance[u] + matrix[u][v];
                 queue.push(v);
             }
         }
     }
-    puts("");
+
+    std::printf("\nРасстояния при первом посещении:");
+    for (int value : distance)
+        std::printf(" %d", value);
+    std::puts("");
 }
 
-static void dijkstra(const Graph *g, int start, std::vector<int> &d, std::vector<bool> &used)
+static Distances dijkstra(const Matrix &matrix, int start)
 {
-    for (int v = 0; v < g->n; ++v) {
-        d[v] = -1;
-        used[v] = false;
-    }
-    d[start] = 0;
-    for (;;) {
+    Distances distance;
+    distance.fill(-1);
+    std::array<bool, VERTICES> used{};
+    distance[start] = 0;
+
+    for (int step = 0; step < VERTICES; ++step) {
         int u = -1;
-        for (int v = 0; v < g->n; ++v)
-            if (!used[v] && d[v] >= 0 && (u < 0 || d[v] < d[u]))
+        for (int v = 0; v < VERTICES; ++v) {
+            if (!used[v] && distance[v] >= 0 && (u == -1 || distance[v] < distance[u]))
                 u = v;
-        if (u < 0)
+        }
+        if (u == -1)
             break;
+
         used[u] = true;
-        for (int v = 0; v < g->n; ++v) {
-            int w = g->a[u * g->n + v];
-            if (w > 0 && (d[v] < 0 || d[u] + w < d[v]))
-                d[v] = d[u] + w;
+        for (int v = 0; v < VERTICES; ++v) {
+            int weight = matrix[u][v];
+            int candidate = distance[u] + weight;
+            if (weight > 0 && (distance[v] == -1 || candidate < distance[v]))
+                distance[v] = candidate;
         }
     }
+
+    return distance;
 }
 
-static void metrics(const Graph *g, int start, std::vector<int> &d)
+static void print_vertices(const char *label, const Distances &eccentricity, int target)
 {
-    std::vector<bool> used(g->n);
-    std::vector<int> ecc(g->n);
-    int radius = INT_MAX, diameter = 0;
-
-    dijkstra(g, start, d, used);
-    print_vector("Кратчайшие расстояния (Дейкстра):", d);
-    puts("Матрица кратчайших расстояний (-1 = INF):");
-    for (int u = 0; u < g->n; ++u) {
-        dijkstra(g, u, d, used);
-        printf("%d:", u + 1);
-        print_vector("", d);
-
-        int e = 0;
-        for (int v = 0; v < g->n; ++v) {
-            if (d[v] < 0) {
-                e = INT_MAX;
-                break;
-            }
-            if (d[v] > e)
-                e = d[v];
-        }
-        ecc[u] = e;
-        if (e < radius)
-            radius = e;
-        if (e > diameter)
-            diameter = e;
+    std::printf("%s", label);
+    for (int v = 0; v < VERTICES; ++v) {
+        if (eccentricity[v] == target)
+            std::printf(" %d", v + 1);
     }
-
-    printf("Эксцентриситеты:");
-    for (int u = 0; u < g->n; ++u) {
-        if (ecc[u] == INT_MAX)
-            printf(" INF");
-        else
-            printf(" %d", ecc[u]);
-    }
-    puts("");
-    if (radius == INT_MAX)
-        puts("Радиус: INF");
-    else
-        printf("Радиус: %d\n", radius);
-    if (diameter == INT_MAX)
-        puts("Диаметр: INF");
-    else
-        printf("Диаметр: %d\n", diameter);
-    printf("Центральные вершины:");
-    for (int u = 0; u < g->n; ++u)
-        if (ecc[u] == radius)
-            printf(" %d", u + 1);
-    printf("\nПериферийные вершины:");
-    for (int u = 0; u < g->n; ++u)
-        if (ecc[u] == diameter)
-            printf(" %d", u + 1);
-    puts("");
+    std::puts("");
 }
 
-static void run(Options o)
+static void print_metrics(const Matrix &matrix)
 {
-    Graph g = load_graph(&o);
-    printf("ЛР10. n=%d, p=%d%%, start=%d\n", g.n, o.p, o.start);
-    printf("Граф: %s, %s\n",
-           o.directed ? "ориентированный" : "неориентированный",
-           o.weighted ? "взвешенный" : "невзвешенный");
-    print_matrix(&g);
-    std::vector<int> d(g.n);
-    first_visit(&g, o.start - 1, d);
-    print_vector("Расстояния при первом посещении:", d);
-    metrics(&g, o.start - 1, d);
+    Matrix distances;
+    for (int u = 0; u < VERTICES; ++u)
+        distances[u] = dijkstra(matrix, u);
+
+    std::puts("\nМатрица кратчайших расстояний:");
+    std::printf("    ");
+    for (int v = 0; v < VERTICES; ++v)
+        std::printf("%4d", v + 1);
+    std::puts(" | Эксцентриситет");
+
+    Distances eccentricity;
+    for (int u = 0; u < VERTICES; ++u) {
+        const Distances &row = distances[u];
+        eccentricity[u] = *std::max_element(row.begin(), row.end());
+
+        std::printf("%3d ", u + 1);
+        for (int distance : row)
+            std::printf("%4d", distance);
+        std::printf(" | %d\n", eccentricity[u]);
+    }
+
+    int radius = *std::min_element(eccentricity.begin(), eccentricity.end());
+    int diameter = *std::max_element(eccentricity.begin(), eccentricity.end());
+
+    std::printf("\nРадиус: %d\nДиаметр: %d\n", radius, diameter);
+    print_vertices("Центральные вершины:", eccentricity, radius);
+    print_vertices("Периферийные вершины:", eccentricity, diameter);
+}
+
+static void run(bool weighted, bool directed)
+{
+    Matrix matrix = generate_graph(weighted, directed);
+    std::printf("Граф: %s, %s\n",
+                directed ? "ориентированный" : "неориентированный",
+                weighted ? "взвешенный" : "невзвешенный");
+    print_matrix(matrix);
+    first_visit(matrix, 0);
+    print_metrics(matrix);
 }
 
 int main(int argc, char **argv)
 {
-    srand((unsigned)time(NULL));
-    Options o = options(argc, argv);
-    bool both = o.directed < 0 && !o.input;
-    if (o.directed < 0)
-        o.directed = 0;
-    run(o);
-    if (both) {
-        puts("");
-        o.directed = 1;
-        run(o);
+    bool weighted = true;
+    int directed = -1;
+
+    for (int i = 1; i < argc; i += 2) {
+        if (i + 1 == argc || (std::strcmp(argv[i + 1], "0") != 0 &&
+                              std::strcmp(argv[i + 1], "1") != 0)) {
+            std::fputs("Допустимые параметры: --weighted 0|1 --directed 0|1\n", stderr);
+            return EXIT_FAILURE;
+        }
+
+        bool enabled = argv[i + 1][0] == '1';
+        if (std::strcmp(argv[i], "--weighted") == 0)
+            weighted = enabled;
+        else if (std::strcmp(argv[i], "--directed") == 0)
+            directed = enabled;
+        else {
+            std::fprintf(stderr, "Неизвестный параметр: %s\n", argv[i]);
+            return EXIT_FAILURE;
+        }
     }
-    return 0;
+
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+
+    if (directed != 1)
+        run(weighted, false);
+    if (directed != 0) {
+        if (directed == -1)
+            std::puts("");
+        run(weighted, true);
+    }
 }
